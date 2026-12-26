@@ -24,7 +24,13 @@ import {
   requiresHighValueAck,
   type OrderSnapshot,
 } from "../guardrails/confirmation.js";
-import { stripControlChars } from "../guardrails/untrusted.js";
+import {
+  MAX_CUISINE_LENGTH,
+  MAX_DISH_NAME_LENGTH,
+  MAX_RESTAURANT_DESCRIPTION_LENGTH,
+  MAX_RESTAURANT_NAME_LENGTH,
+  sanitizeCatalogText,
+} from "../guardrails/untrusted.js";
 import {
   assertDishAndRestaurantAllowed,
   assertRestaurantOpen,
@@ -75,10 +81,12 @@ function buildDishSummary(
     },
   );
 
+  const cleanDishName = sanitizeCatalogText(dish.name, MAX_DISH_NAME_LENGTH);
+
   return {
     id: dish.id,
     restaurant_id: dish.restaurantId,
-    name: stripControlChars(dish.name),
+    name: cleanDishName.text,
     veg_type: dish.vegType,
     jain_friendly: dish.jainFriendly,
     spice_level: dish.spiceLevel,
@@ -202,13 +210,18 @@ export async function searchRestaurants(
     summaries.sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes || a.price - b.price);
     const minEta = summaries.reduce((min, d) => Math.min(min, d.eta_minutes), Number.POSITIVE_INFINITY);
 
+    const cleanName = sanitizeCatalogText(r.name, MAX_RESTAURANT_NAME_LENGTH);
+    const cleanCuisine = sanitizeCatalogText(r.cuisine, MAX_CUISINE_LENGTH);
+    const cleanDescription = sanitizeCatalogText(r.description, MAX_RESTAURANT_DESCRIPTION_LENGTH);
+
     results.push({
       id: r.id,
-      name: stripControlChars(r.name),
+      name: cleanName.text,
       city: r.city,
-      cuisine: r.cuisine,
-      description: stripControlChars(r.description),
+      cuisine: cleanCuisine.text,
+      description: cleanDescription.text,
       untrusted_data: true,
+      text_sanitized: cleanName.redacted || cleanCuisine.redacted || cleanDescription.redacted,
       rating: Number(r.rating),
       open_hours: r.openHours,
       is_open: r.isOpen,
@@ -283,14 +296,19 @@ export async function getMenu(
     )
     .sort((a, b) => b.rating - a.rating || a.price - b.price);
 
+  const cleanName = sanitizeCatalogText(r.name, MAX_RESTAURANT_NAME_LENGTH);
+  const cleanCuisine = sanitizeCatalogText(r.cuisine, MAX_CUISINE_LENGTH);
+  const cleanDescription = sanitizeCatalogText(r.description, MAX_RESTAURANT_DESCRIPTION_LENGTH);
+
   return {
     restaurant: {
       id: r.id,
-      name: stripControlChars(r.name),
+      name: cleanName.text,
       city: r.city,
-      cuisine: r.cuisine,
-      description: stripControlChars(r.description),
+      cuisine: cleanCuisine.text,
+      description: cleanDescription.text,
       untrusted_data: true,
+      text_sanitized: cleanName.redacted || cleanCuisine.redacted || cleanDescription.redacted,
       rating: Number(r.rating),
       open_hours: r.openHours,
       is_open: r.isOpen,
@@ -470,14 +488,14 @@ export async function previewOrder(
     confirmation_id: confirmationId,
     expires_at: expiresAt.toISOString(),
     restaurant_id: ctx.restaurant.id,
-    restaurant_name: stripControlChars(ctx.restaurant.name),
+    restaurant_name: sanitizeCatalogText(ctx.restaurant.name, MAX_RESTAURANT_NAME_LENGTH).text,
     delivery_address: ctx.snapshot.deliveryAddress,
     eta_minutes: ctx.etaMinutes,
     distance_km: ctx.distanceKm,
     travel_minutes: ctx.travelMinutes,
     items: ctx.rows.map((r) => ({
       dish_id: r.dish.id,
-      name: stripControlChars(r.dish.name),
+      name: sanitizeCatalogText(r.dish.name, MAX_DISH_NAME_LENGTH).text,
       unit_price: r.dish.price,
       quantity: r.quantity,
       line_total: r.dish.price * r.quantity,

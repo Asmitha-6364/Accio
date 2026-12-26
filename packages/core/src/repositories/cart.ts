@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { DbClient } from "../db/client.js";
 import { cartItems, carts, dishes, restaurants, users } from "../db/schema.js";
 import { DomainError } from "../errors.js";
+import { MAX_DISH_NAME_LENGTH, sanitizeCatalogText } from "../guardrails/untrusted.js";
 import { assertDishAndRestaurantAllowed } from "../guardrails/validate-dish.js";
 import {
   type CartDto,
@@ -46,7 +47,7 @@ export async function getCartForUser(db: DbClient, userId: string): Promise<Cart
 
   const items = rows.map((row) => ({
     dish_id: row.dishId,
-    name: row.name,
+    name: sanitizeCatalogText(row.name, MAX_DISH_NAME_LENGTH).text,
     unit_price: row.price,
     quantity: row.quantity,
     line_total: row.price * row.quantity,

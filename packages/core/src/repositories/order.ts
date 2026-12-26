@@ -7,6 +7,7 @@ import {
 import type { DbClient } from "../db/client.js";
 import { orderItems, orders, type OrderRow } from "../db/schema.js";
 import { DomainError } from "../errors.js";
+import { MAX_DISH_NAME_LENGTH, sanitizeCatalogText } from "../guardrails/untrusted.js";
 import type { OrderDto } from "../schemas/commerce.js";
 
 async function syncOrderRow(db: DbClient, row: OrderRow, now: Date): Promise<OrderRow> {
@@ -63,7 +64,7 @@ export async function hydrateOrder(db: DbClient, orderRow: OrderRow): Promise<Or
     ),
     items: items.map((item) => ({
       dish_id: item.dishId,
-      dish_name: item.dishNameSnapshot,
+      dish_name: sanitizeCatalogText(item.dishNameSnapshot, MAX_DISH_NAME_LENGTH).text,
       unit_price: item.unitPriceSnapshot,
       quantity: item.quantity,
       line_total: item.lineTotal,
