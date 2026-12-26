@@ -6,5 +6,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "api/**/*.ts"],
-  "exclude": ["src/**/*.test.ts", "dist", "node_modules"]
+  "exclude": ["src/**/*.test.ts", "src/smoke-test.ts", "dist", "node_modules"]
 }
