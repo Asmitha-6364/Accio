@@ -1,6 +1,8 @@
 import { DomainError } from "../errors.js";
-import { normalizeAllergen, normalizeAllergens } from "../schemas/common.js";
+import { KNOWN_ALLERGENS, normalizeAllergen, normalizeAllergens } from "../schemas/common.js";
 import type { GuardrailCheckResult } from "./diet.js";
+
+const KNOWN_ALLERGEN_SET: ReadonlySet<string> = new Set(KNOWN_ALLERGENS);
 
 export interface DishAllergenInfo {
   readonly id: string;
@@ -9,7 +11,7 @@ export interface DishAllergenInfo {
 }
 
 const UNCLEAR_ALLERGEN_PATTERN =
-  /^(unknown|unclear|unsure|tbd|n\/?a|none_specified|varies|other|\?|-)$|may[\s_-]?contain|trace|possibly|depends|unverified|missing/i;
+  /\?|^(?:-|n\/?a|none_specified|varies|other)$|\b(?:unknown|unclear|unsure|not\s+sure|tbd|unverified|unconfirmed|pending|missing|possibly|depends|ask\s+(?:the\s+)?kitchen|check\s+with|cross[\s_-]?contaminat\w*|may[\s_-]?contain|trace[sd]?)\b/i;
 
 export function isUnclearAllergenToken(raw: string): boolean {
   const trimmed = raw.trim();
@@ -59,6 +61,7 @@ export function checkAllergenSafety(
     };
   }
 
+  const userSet = new Set(normalizedUserAllergens);
   const normalizedDishAllergens: string[] = [];
   for (const entry of dish.allergens) {
     if (typeof entry !== "string" || isUnclearAllergenToken(entry)) {
@@ -78,10 +81,29 @@ export function checkAllergenSafety(
         ),
       };
     }
-    normalizedDishAllergens.push(normalizeAllergen(entry));
+    const normalized = normalizeAllergen(entry);
+    // Fail closed if a dish carries an unrecognized allergen label outside the canonical vocabulary
+    // (unless it directly matches a user-declared allergen, which triggers ALLERGEN_CONFLICT).
+    if (!KNOWN_ALLERGEN_SET.has(normalized) && !userSet.has(normalized)) {
+      return {
+        allowed: false,
+        error: new DomainError(
+          "ALLERGEN_DATA_UNCLEAR",
+          `Cannot safely serve ${dish.name} (${dish.id}): unrecognized allergen label ("${entry}") for a user with allergies (${normalizedUserAllergens.join(", ")})`,
+          422,
+          {
+            dish_id: dish.id,
+            dish_name: dish.name,
+            user_allergens: normalizedUserAllergens,
+            unclear_entry: entry,
+            reason: "unrecognized_allergen_label",
+          },
+        ),
+      };
+    }
+    normalizedDishAllergens.push(normalized);
   }
 
-  const userSet = new Set(normalizedUserAllergens);
   const conflicts = normalizedDishAllergens.filter((a) => userSet.has(a));
   if (conflicts.length > 0) {
     const uniqueConflicts = [...new Set(conflicts)];

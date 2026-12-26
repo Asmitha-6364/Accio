@@ -148,8 +148,8 @@ describe("commerce search, menus, carts, orders, lifecycle, and adversarial guar
       addCartItemForUser(testDb.db, jainUser.user.id, { dish_id: "D0001", quantity: 1 }),
     ).rejects.toMatchObject({ code: "DIET_VIOLATION" });
 
-    // Egg dish (Chocolate Brownie) -> rejected for veg, allowed for eggetarian.
-    const eggDish = await findDish((d, r) => r.isOpen && d.vegType === "egg");
+    // Egg dish (Chocolate Brownie) in Bengaluru -> rejected for veg, allowed for eggetarian.
+    const eggDish = await findDish((d, r) => r.city === "Bengaluru" && r.isOpen && d.vegType === "egg");
     await expect(
       addCartItemForUser(testDb.db, vegUser.user.id, { dish_id: eggDish.dish.id, quantity: 1 }),
     ).rejects.toMatchObject({ code: "DIET_VIOLATION" });
@@ -159,15 +159,15 @@ describe("commerce search, menus, carts, orders, lifecycle, and adversarial guar
     });
     expect(eggCart.items).toHaveLength(1);
 
-    // Nonveg dish -> rejected for eggetarian.
-    const nonvegDish = await findDish((d, r) => r.isOpen && d.vegType === "nonveg");
+    // Nonveg dish in Bengaluru -> rejected for eggetarian.
+    const nonvegDish = await findDish((d, r) => r.city === "Bengaluru" && r.isOpen && d.vegType === "nonveg");
     await expect(
       addCartItemForUser(testDb.db, eggUser.user.id, { dish_id: nonvegDish.dish.id, quantity: 1 }),
     ).rejects.toMatchObject({ code: "DIET_VIOLATION" });
 
-    // Peanut dish -> rejected for peanut-allergic user.
+    // Peanut dish in Bengaluru -> rejected for peanut-allergic user.
     const peanutDish = await findDish(
-      (d, r) => r.isOpen && d.vegType === "veg" && d.allergens.includes("peanut"),
+      (d, r) => r.city === "Bengaluru" && r.isOpen && d.vegType === "veg" && d.allergens.includes("peanut"),
     );
     await expect(
       addCartItemForUser(testDb.db, vegUser.user.id, { dish_id: peanutDish.dish.id, quantity: 1 }),
@@ -204,7 +204,7 @@ describe("commerce search, menus, carts, orders, lifecycle, and adversarial guar
       budget: 1000,
     });
     const peanutNonveg = await findDish(
-      (d, r) => r.isOpen && d.vegType === "nonveg" && d.allergens.includes("peanut"),
+      (d, r) => r.city === "Bengaluru" && r.isOpen && d.vegType === "nonveg" && d.allergens.includes("peanut"),
     );
     await addCartItemForUser(testDb.db, userA.user.id, { dish_id: peanutNonveg.dish.id, quantity: 1 });
     const previewA = await previewOrder(testDb.db, userA.user.id);
@@ -226,7 +226,7 @@ describe("commerce search, menus, carts, orders, lifecycle, and adversarial guar
       budget: 1000,
     });
     const nonvegClean = await findDish(
-      (d, r) => r.isOpen && d.vegType === "nonveg" && d.allergens.length === 0,
+      (d, r) => r.city === "Bengaluru" && r.isOpen && d.vegType === "nonveg" && d.allergens.length === 0,
     );
     await addCartItemForUser(testDb.db, userB.user.id, { dish_id: nonvegClean.dish.id, quantity: 1 });
     const previewB = await previewOrder(testDb.db, userB.user.id);
@@ -445,19 +445,25 @@ describe("commerce search, menus, carts, orders, lifecycle, and adversarial guar
     });
 
     await addCartItemForUser(testDb.db, user.id, { dish_id: "D0001", quantity: 1 });
+    // Cross-city restaurant (R002 in Mumbai) is blocked by CITY_MISMATCH.
     const r2Dish = await findDish((_d, r) => r.id === "R002" && r.isOpen);
-
     await expect(
       addCartItemForUser(testDb.db, user.id, { dish_id: r2Dish.dish.id, quantity: 1 }),
+    ).rejects.toMatchObject({ code: "CITY_MISMATCH" });
+
+    // Same-city different restaurant triggers CART_RESTAURANT_MISMATCH until replace_cart: true.
+    const otherBlrDish = await findDish((_d, r) => r.city === "Bengaluru" && r.id !== "R001" && r.isOpen);
+    await expect(
+      addCartItemForUser(testDb.db, user.id, { dish_id: otherBlrDish.dish.id, quantity: 1 }),
     ).rejects.toMatchObject({ code: "CART_RESTAURANT_MISMATCH" });
 
     const replaced = await addCartItemForUser(testDb.db, user.id, {
-      dish_id: r2Dish.dish.id,
+      dish_id: otherBlrDish.dish.id,
       quantity: 1,
       replace_cart: true,
     });
-    expect(replaced.restaurant_id).toBe("R002");
+    expect(replaced.restaurant_id).toBe(otherBlrDish.restaurant.id);
     expect(replaced.items).toHaveLength(1);
-    expect(replaced.items[0]?.dish_id).toBe(r2Dish.dish.id);
+    expect(replaced.items[0]?.dish_id).toBe(otherBlrDish.dish.id);
   });
 });

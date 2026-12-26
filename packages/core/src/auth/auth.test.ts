@@ -161,7 +161,7 @@ describe("auth, hashed expiring tokens, profiles, and user isolation", () => {
     const userB = await createEvalUserAndToken(testDb.db, {
       diet: "nonveg",
       allergens: [],
-      city: "Mumbai",
+      city: "Bengaluru",
       budget: 800,
     });
 

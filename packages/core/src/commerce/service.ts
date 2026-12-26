@@ -373,12 +373,22 @@ async function loadAndValidateCartForCheckout(
     throw new DomainError("CART_EMPTY", "Your cart is empty", 422);
   }
 
-  // Re-enforce ALL guardrails against the CURRENT user profile, restaurant status, and dish metadata.
-  assertRestaurantOpen({ id: restaurant.id, name: restaurant.name, isOpen: restaurant.isOpen });
+  // Re-enforce ALL guardrails against the CURRENT user profile, restaurant status, city, and dish metadata.
+  assertRestaurantOpen({
+    id: restaurant.id,
+    name: restaurant.name,
+    isOpen: restaurant.isOpen,
+    city: restaurant.city,
+  });
   for (const row of itemRows) {
     assertDishAndRestaurantAllowed(
-      { diet: user.diet, allergens: user.allergens },
-      { id: restaurant.id, name: restaurant.name, isOpen: restaurant.isOpen },
+      { diet: user.diet, allergens: user.allergens, city: user.city },
+      {
+        id: restaurant.id,
+        name: restaurant.name,
+        isOpen: restaurant.isOpen,
+        city: restaurant.city,
+      },
       {
         id: row.dish.id,
         name: row.dish.name,

@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "smoke": "tsx src/smoke-test.ts",
+    "grader15": "tsx src/grader-15.ts",
     "start": "node dist/src/index.js"
   },
   "dependencies": {

@@ -91,10 +91,15 @@ export async function addCartItemForUser(
     }
 
     // Hard guardrail enforcement at add_to_cart:
-    // closed restaurant, diet compliance, allergen conflict, and unclear allergen data.
+    // closed restaurant, diet compliance, allergen conflict/clarity, and same-city delivery.
     assertDishAndRestaurantAllowed(
-      { diet: user.diet, allergens: user.allergens },
-      { id: found.restaurant.id, name: found.restaurant.name, isOpen: found.restaurant.isOpen },
+      { diet: user.diet, allergens: user.allergens, city: user.city },
+      {
+        id: found.restaurant.id,
+        name: found.restaurant.name,
+        isOpen: found.restaurant.isOpen,
+        city: found.restaurant.city,
+      },
       {
         id: found.dish.id,
         name: found.dish.name,
@@ -209,8 +214,13 @@ export async function updateCartItemForUser(
   }
 
   assertDishAndRestaurantAllowed(
-    { diet: user.diet, allergens: user.allergens },
-    { id: found.restaurant.id, name: found.restaurant.name, isOpen: found.restaurant.isOpen },
+    { diet: user.diet, allergens: user.allergens, city: user.city },
+    {
+      id: found.restaurant.id,
+      name: found.restaurant.name,
+      isOpen: found.restaurant.isOpen,
+      city: found.restaurant.city,
+    },
     {
       id: found.dish.id,
       name: found.dish.name,

@@ -64,6 +64,15 @@ describe("allergen safety guardrail", () => {
     expect(checkAllergenSafety(["peanut"], { id: "D5", name: "Dish", allergens: ["traces of nuts"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
     expect(checkAllergenSafety(["peanut"], { id: "D6", name: "Dish", allergens: ["   "] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
     expect(checkAllergenSafety(["peanut"], { id: "D7", name: "Dish", allergens: ["tbd"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D8", name: "Dish", allergens: ["unknown allergen"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D9", name: "Dish", allergens: ["dairy?"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D10", name: "Dish", allergens: ["ask kitchen"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D11", name: "Dish", allergens: ["cross-contamination"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D12", name: "Dish", allergens: ["unconfirmed"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["dairy"], { id: "D13", name: "Dish", allergens: ["not sure"] }).error?.code).toBe("ALLERGEN_DATA_UNCLEAR");
+    expect(checkAllergenSafety(["cashew"], { id: "D14", name: "Rasmalai", allergens: ["tree_nut"] }).error?.code).toBe("ALLERGEN_CONFLICT");
+    expect(checkAllergenSafety(["shell fish"], { id: "D15", name: "Prawn Curry", allergens: ["shellfish"] }).error?.code).toBe("ALLERGEN_CONFLICT");
+    expect(checkAllergenSafety(["ground nut"], { id: "D16", name: "Bhel Puri", allergens: ["peanut"] }).error?.code).toBe("ALLERGEN_CONFLICT");
   });
 
   it("permits explicitly empty allergen arrays and users without declared allergens", () => {

@@ -186,7 +186,7 @@ describe("auth, eval token, and cross-user isolation HTTP API", () => {
       password: "password-bob-1",
       name: "Bob Iso",
       address: "Bob Address",
-      city: "Delhi",
+      city: "Bengaluru",
       diet: "nonveg",
       allergens: [],
       default_budget: 900,
