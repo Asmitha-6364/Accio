@@ -142,7 +142,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Automated test using the official MCP TypeScript client SDK connects over HTTP to `/mcp` with an eval bearer token and executes: `search_restaurants`, `get_menu("R001")`, `add_to_cart("D0001")`, `view_cart`, `preview_order`, `place_order` (fails without confirmation ID, fails with fake ID, fails on high-value without ack, succeeds with valid ID), `track_order`, `cancel_order`.
   - Manual smoke verification checklist in MCP Inspector.
   - Adversarial test: prompt-injected `R007`, `R023`, `R041` descriptions do not bypass confirmation ID or alter delivery address.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T10 — Genie Agent Route (`/api/chat`, Vercel AI SDK)
 - **Maps to:** M4, M5, G1

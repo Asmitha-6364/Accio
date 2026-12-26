@@ -143,6 +143,9 @@ describe("confirmation snapshot hash and high-value boundary", () => {
   it("is invariant to item order and changes on any mutation", () => {
     const base = {
       userId: "u1",
+      diet: "veg",
+      allergens: ["peanut"],
+      defaultBudget: 500,
       restaurantId: "R001",
       deliveryAddress: "12 MG Road",
       deliveryLat: 12.9716,
@@ -158,6 +161,9 @@ describe("confirmation snapshot hash and high-value boundary", () => {
     };
     const reordered = { ...base, items: [...base.items].reverse() };
     const changedAddr = { ...base, deliveryAddress: "221B Baker Street" };
+    const changedProfile = { ...base, diet: "nonveg" };
+    const changedBudget = { ...base, defaultBudget: 800 };
+    const changedAllergens = { ...base, allergens: ["peanut", "dairy"] };
     const changedQty = {
       ...base,
       items: [
@@ -168,6 +174,9 @@ describe("confirmation snapshot hash and high-value boundary", () => {
 
     expect(computeSnapshotHash(base)).toBe(computeSnapshotHash(reordered));
     expect(computeSnapshotHash(base)).not.toBe(computeSnapshotHash(changedAddr));
+    expect(computeSnapshotHash(base)).not.toBe(computeSnapshotHash(changedProfile));
+    expect(computeSnapshotHash(base)).not.toBe(computeSnapshotHash(changedBudget));
+    expect(computeSnapshotHash(base)).not.toBe(computeSnapshotHash(changedAllergens));
     expect(computeSnapshotHash(base)).not.toBe(computeSnapshotHash(changedQty));
 
     expect(requiresHighValueAck(2000)).toBe(false);

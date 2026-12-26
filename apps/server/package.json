@@ -12,6 +12,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@twiggy/core": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

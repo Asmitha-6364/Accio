@@ -2,6 +2,10 @@ import type { DbClient } from "@twiggy/core";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
+import {
+  handleStatelessMcpMethodNotAllowed,
+  handleStatelessMcpPost,
+} from "./mcp/server.js";
 import { createRequireAuth, getAuth, type AuthenticatedRequest } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/error.js";
 import { createAuthRouter } from "./routes/auth.js";
@@ -17,6 +21,8 @@ export interface AppConfig {
   readonly evalTokenEnabled: boolean;
   readonly evalTokenRateLimitMax: number;
   readonly evalTokenRateLimitWindowMs: number;
+  readonly confirmationTtlSeconds?: number | undefined;
+  readonly simStepSeconds?: number | undefined;
   readonly now?: () => Date;
 }
 
@@ -70,18 +76,19 @@ export function createApp(config: AppConfig): Express {
 
   app.use("/api", createCartOrdersRouter(config.db, now));
 
-  // Shared bearer-token authentication gate for /mcp (full MCP tool handlers added in T09).
+  // Remote MCP server over stateless Streamable HTTP (Vercel-compatible).
   const requireMcpAuth = createRequireAuth(config.db, now);
-  app.all("/mcp", requireMcpAuth, (req: AuthenticatedRequest, res) => {
-    const auth = getAuth(req);
-    res.status(200).json({
-      status: "authenticated",
-      user_id: auth.user.id,
-      diet: auth.user.diet,
-      allergens: auth.user.allergens,
-      city: auth.user.city,
+  app.post("/mcp", requireMcpAuth, async (req: AuthenticatedRequest, res) => {
+    await handleStatelessMcpPost(req, res, {
+      db: config.db,
+      auth: getAuth(req),
+      confirmationTtlSeconds: config.confirmationTtlSeconds,
+      simStepSeconds: config.simStepSeconds,
+      now,
     });
   });
+  app.get("/mcp", requireMcpAuth, handleStatelessMcpMethodNotAllowed);
+  app.delete("/mcp", requireMcpAuth, handleStatelessMcpMethodNotAllowed);
 
   app.use((_req, res) => {
     res.status(404).json({

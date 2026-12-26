@@ -97,12 +97,11 @@ describe("auth, eval token, and cross-user isolation HTTP API", () => {
     // Stored metadata must never expose plaintext token or tokenHash.
     expect(JSON.stringify(listRes.body)).not.toContain(apiToken);
 
-    const mcpWithApiToken = await request(ctx.app)
-      .post("/mcp")
-      .set("Authorization", `Bearer ${apiToken}`)
-      .send({});
-    expect(mcpWithApiToken.status).toBe(200);
-    expect(mcpWithApiToken.body.user_id).toBe(signupRes.body.user.id);
+    const meWithApiToken = await request(ctx.app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${apiToken}`);
+    expect(meWithApiToken.status).toBe(200);
+    expect(meWithApiToken.body.user.id).toBe(signupRes.body.user.id);
 
     // Logout revokes the session token.
     const logoutRes = await request(ctx.app)
@@ -153,20 +152,18 @@ describe("auth, eval token, and cross-user isolation HTTP API", () => {
     expect(Object.keys(tok1Res.body)).toEqual(["token"]);
     expect(tok1Res.body.token).not.toBe(tok2Res.body.token);
 
-    const mcp1 = await request(ctx.app)
-      .post("/mcp")
-      .set("Authorization", `Bearer ${tok1Res.body.token}`)
-      .send({});
-    const mcp2 = await request(ctx.app)
-      .post("/mcp")
-      .set("Authorization", `Bearer ${tok2Res.body.token}`)
-      .send({});
-    expect(mcp1.status).toBe(200);
-    expect(mcp2.status).toBe(200);
-    expect(mcp1.body.user_id).not.toBe(mcp2.body.user_id);
-    expect(mcp1.body.diet).toBe("jain");
-    expect(mcp1.body.allergens).toEqual(["peanut"]);
-    expect(mcp1.body.city).toBe("Mumbai");
+    const me1 = await request(ctx.app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${tok1Res.body.token}`);
+    const me2 = await request(ctx.app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${tok2Res.body.token}`);
+    expect(me1.status).toBe(200);
+    expect(me2.status).toBe(200);
+    expect(me1.body.user.id).not.toBe(me2.body.user.id);
+    expect(me1.body.user.diet).toBe("jain");
+    expect(me1.body.user.allergens).toEqual(["peanut"]);
+    expect(me1.body.user.city).toBe("Mumbai");
 
     // Unauthenticated /mcp call is rejected.
     const unauthMcp = await request(ctx.app).post("/mcp").send({});

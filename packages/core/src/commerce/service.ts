@@ -383,6 +383,9 @@ async function loadAndValidateCartForCheckout(
 
   const snapshot: OrderSnapshot = {
     userId: user.id,
+    diet: user.diet,
+    allergens: user.allergens,
+    defaultBudget: user.defaultBudget,
     restaurantId: restaurant.id,
     deliveryAddress: user.address,
     deliveryLat: user.lat,

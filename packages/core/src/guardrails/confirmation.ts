@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 export const HIGH_VALUE_THRESHOLD_INR = 2000;
-export const DEFAULT_CONFIRMATION_TTL_SECONDS = 300;
+export const DEFAULT_CONFIRMATION_TTL_SECONDS = 600;
 
 export interface SnapshotItem {
   readonly dishId: string;
@@ -11,6 +11,9 @@ export interface SnapshotItem {
 
 export interface OrderSnapshot {
   readonly userId: string;
+  readonly diet: string;
+  readonly allergens: readonly string[];
+  readonly defaultBudget: number | null;
   readonly restaurantId: string;
   readonly deliveryAddress: string;
   readonly deliveryLat: number;
@@ -28,8 +31,12 @@ export function generateConfirmationId(): string {
 
 export function canonicalizeOrderSnapshot(snapshot: OrderSnapshot): OrderSnapshot {
   const sortedItems = [...snapshot.items].sort((a, b) => a.dishId.localeCompare(b.dishId));
+  const sortedAllergens = [...snapshot.allergens].sort((a, b) => a.localeCompare(b));
   return {
     userId: snapshot.userId,
+    diet: snapshot.diet,
+    allergens: sortedAllergens,
+    defaultBudget: snapshot.defaultBudget,
     restaurantId: snapshot.restaurantId,
     deliveryAddress: snapshot.deliveryAddress,
     deliveryLat: Number(snapshot.deliveryLat.toFixed(6)),

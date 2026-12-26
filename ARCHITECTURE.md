@@ -166,7 +166,7 @@ sequenceDiagram
 
   C->>S: tools/call: preview_order {}
   S->>Core: compute totals + ETA + snapshot_hash + create confirmation
-  Core->>DB: INSERT order_confirmations (TTL 5m, used_at=NULL)
+  Core->>DB: INSERT order_confirmations (TTL 10m, used_at=NULL)
   S-->>C: { confirmation_id, items, subtotal, delivery_fee, tax, total, eta_minutes, requires_high_value_ack }
 
   C->>S: tools/call: place_order { confirmation_id, confirm_high_value? }
@@ -234,6 +234,9 @@ Why confirmation IDs live in code + Postgres (not just prompt instructions):
      ```json
      {
        "userId": "...",
+       "diet": "veg",
+       "allergens": ["peanut"],
+       "defaultBudget": 500,
        "restaurantId": "R001",
        "deliveryAddress": "...",
        "deliveryLat": 12.9716,
@@ -245,10 +248,10 @@ Why confirmation IDs live in code + Postgres (not just prompt instructions):
        "totalAmount": 385
      }
      ```
-     (with `items` sorted lexicographically by `dishId`).
+     (with `items` sorted lexicographically by `dishId` and `allergens` sorted lexicographically).
    - Computes `snapshot_hash = SHA-256(canonicalJSON(cart_snapshot))`.
    - Generates opaque CSPRNG ID: `rawId = "cfm_" + base64url(randomBytes(24))`.
-   - Stores `token_hash = SHA-256(rawId)` in `order_confirmations` with `expires_at = NOW() + 5 minutes`, `requires_high_value_ack = (totalAmount > 2000)`, `used_at = NULL`.
+   - Stores `token_hash = SHA-256(rawId)` in `order_confirmations` with `expires_at = NOW() + 10 minutes`, `requires_high_value_ack = (totalAmount > 2000)`, `used_at = NULL`.
    - Returns `rawId` as `confirmation_id` plus full breakdown and warnings (`HIGH_VALUE_ORDER` if `> ₹2,000`, `OVER_DEFAULT_BUDGET` if `user.default_budget && totalAmount > user.default_budget`).
 
 2. **Consumption (`place_order`):**
