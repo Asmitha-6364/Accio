@@ -1,0 +1,11 @@
+{
+  "name": "@twiggy/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo \"apps/web scaffold pending T12\"",
+    "typecheck": "echo \"apps/web scaffold pending T12\"",
+    "test": "echo \"apps/web scaffold pending T12\""
+  }
+}

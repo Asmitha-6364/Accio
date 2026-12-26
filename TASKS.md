@@ -32,7 +32,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Zod env schemas and `.env.example` files for server, web, and evals.
 - **Acceptance Test:**
   - `pnpm install`, `pnpm typecheck`, and `pnpm test` succeed with zero errors; unit test verifies env validation rejects missing required secrets (`DATABASE_URL`, `LLM_API_KEY` when chat enabled) and accepts valid placeholders.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T02 — Postgres + Drizzle Schema & Migrations (`packages/core`)
 - **Maps to:** M1, M2, M3, G1
@@ -42,7 +42,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Provide DB client factory compatible with Neon/Supabase pooled URLs.
 - **Acceptance Test:**
   - Migration runs cleanly on a fresh Postgres database; schema test verifies FK constraints, `UNIQUE(cart_id, dish_id)`, `CHECK(quantity >= 1 AND quantity <= 50)`, `UNIQUE(token_hash)`, and `UNIQUE(confirmation_id)`.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T03 — Dataset Validation & Idempotent Seed Script (`packages/core`)
 - **Maps to:** M2 (dataset seeding)
@@ -53,7 +53,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Log a seed summary (120 restaurants, 3,000 dishes, 9 closed, 8 flagged injection patterns for observability).
 - **Acceptance Test:**
   - Running `pnpm db:seed` twice produces exactly 120 restaurants and 3,000 dishes; `R001` exists with 25 dishes; `D0001` belongs to `R001`; all 9 closed restaurants have `is_open = false`; `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118` retain their full original descriptions.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T04 — Pure Domain Rules & Guardrails (`packages/core`)
 - **Maps to:** M2, M5
@@ -85,7 +85,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Auth middleware supporting both `Authorization: Bearer <token>` and `HttpOnly` cookie.
 - **Acceptance Test:**
   - Integration tests: signup creates user & hashed password (never returned in JSON); wrong password returns `401`; logout revokes token (`401` on reuse); updating `diet`/`allergens`/`address`/`default_budget` persists; unauthenticated access to `/api/profile` returns `401`.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T06 — Commerce Service & Guardrailed Cart/Order Flows (`packages/core`)
 - **Maps to:** M1, M2, M3, M5
@@ -126,7 +126,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Returns `201 { token }`.
 - **Acceptance Test:**
   - Calling `POST /api/eval/token` twice with identical payloads creates two distinct users with isolated carts/orders; returned token authenticates `/mcp` and enforces that exact profile's `diet`, `allergens`, `city`, and `budget`. Invalid `diet` returns `400`.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T09 — Remote MCP Server (`/mcp`, Streamable HTTP, Stateless)
 - **Maps to:** M3, M5

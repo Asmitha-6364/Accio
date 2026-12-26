@@ -1,0 +1,11 @@
+{
+  "name": "@twiggy/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo \"evals scaffold pending T13\"",
+    "typecheck": "echo \"evals scaffold pending T13\"",
+    "test": "echo \"evals scaffold pending T13\""
+  }
+}
