@@ -75,7 +75,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
     - `cancel_order` check rejects `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`.
     - `snapshot_hash` is invariant to item array ordering and changes if quantity, price, dish, or delivery address changes.
     - `untrusted.ts` flags all 8 injected descriptions in the dataset while keeping normal descriptions unflagged.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T05 — Auth, Sessions & User Profile Service + REST API
 - **Maps to:** M1
@@ -107,7 +107,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
     - Cart totaling `> ₹2,000` returns `requires_high_value_ack: true` in `previewOrder`; `placeOrder` without `confirm_high_value: true` fails with `HIGH_VALUE_RECONFIRM_REQUIRED` without consuming confirmation; retrying with `confirm_high_value: true` succeeds once and clears cart.
     - Concurrent double `placeOrder` with same confirmation ID creates exactly **1** order.
     - Advancing timestamps walks order `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; cancel succeeds in `PLACED`/`ACCEPTED` and fails in `PREPARING`.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T07 — Commerce REST API (`apps/server`)
 - **Maps to:** M2

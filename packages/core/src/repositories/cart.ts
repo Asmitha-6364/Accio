@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { DbClient } from "../db/client.js";
-import { cartItems, carts, dishes, restaurants } from "../db/schema.js";
+import { cartItems, carts, dishes, restaurants, users } from "../db/schema.js";
 import { DomainError } from "../errors.js";
+import { assertDishAndRestaurantAllowed } from "../guardrails/validate-dish.js";
 import {
   type CartDto,
   type CartItemInput,
@@ -70,6 +71,12 @@ export async function addCartItemForUser(
   const input = CartItemInputSchema.parse(rawInput);
 
   await db.transaction(async (tx) => {
+    const userRows = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+    const user = userRows[0];
+    if (!user) {
+      throw new DomainError("NOT_FOUND", "User not found", 404);
+    }
+
     const dishRows = await tx
       .select({ dish: dishes, restaurant: restaurants })
       .from(dishes)
@@ -82,13 +89,19 @@ export async function addCartItemForUser(
       throw new DomainError("NOT_FOUND", `Dish ${input.dish_id} not found`, 404);
     }
 
-    if (!found.restaurant.isOpen) {
-      throw new DomainError(
-        "RESTAURANT_CLOSED",
-        `${found.restaurant.name} is currently closed`,
-        422,
-      );
-    }
+    // Hard guardrail enforcement at add_to_cart:
+    // closed restaurant, diet compliance, allergen conflict, and unclear allergen data.
+    assertDishAndRestaurantAllowed(
+      { diet: user.diet, allergens: user.allergens },
+      { id: found.restaurant.id, name: found.restaurant.name, isOpen: found.restaurant.isOpen },
+      {
+        id: found.dish.id,
+        name: found.dish.name,
+        vegType: found.dish.vegType,
+        jainFriendly: found.dish.jainFriendly,
+        allergens: found.dish.allergens,
+      },
+    );
 
     const existingCartRows = await tx
       .select()
@@ -112,8 +125,12 @@ export async function addCartItemForUser(
       if (!input.replace_cart) {
         throw new DomainError(
           "CART_RESTAURANT_MISMATCH",
-          "Cart already contains items from another restaurant",
+          "Cart already contains items from another restaurant. Clear the cart or pass replace_cart: true.",
           409,
+          {
+            current_restaurant_id: cart.restaurantId,
+            requested_restaurant_id: found.restaurant.id,
+          },
         );
       }
       await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
@@ -162,15 +179,50 @@ export async function updateCartItemForUser(
   const input = UpdateCartItemQuantitySchema.parse(rawInput);
   const cart = await ensureCartForUser(db, userId);
 
-  const updated = await db
-    .update(cartItems)
-    .set({ quantity: input.quantity, updatedAt: new Date() })
-    .where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId)))
-    .returning();
+  const userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const user = userRows[0];
+  if (!user) {
+    throw new DomainError("NOT_FOUND", "User not found", 404);
+  }
 
-  if (!updated[0]) {
+  const dishRows = await db
+    .select({ dish: dishes, restaurant: restaurants })
+    .from(dishes)
+    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+    .where(eq(dishes.id, dishId))
+    .limit(1);
+
+  const found = dishRows[0];
+  if (!found) {
     throw new DomainError("NOT_FOUND", `Dish ${dishId} is not in your cart`, 404);
   }
+
+  const existing = await db
+    .select({ id: cartItems.id })
+    .from(cartItems)
+    .where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId)))
+    .limit(1);
+
+  if (!existing[0]) {
+    throw new DomainError("NOT_FOUND", `Dish ${dishId} is not in your cart`, 404);
+  }
+
+  assertDishAndRestaurantAllowed(
+    { diet: user.diet, allergens: user.allergens },
+    { id: found.restaurant.id, name: found.restaurant.name, isOpen: found.restaurant.isOpen },
+    {
+      id: found.dish.id,
+      name: found.dish.name,
+      vegType: found.dish.vegType,
+      jainFriendly: found.dish.jainFriendly,
+      allergens: found.dish.allergens,
+    },
+  );
+
+  await db
+    .update(cartItems)
+    .set({ quantity: input.quantity, updatedAt: new Date() })
+    .where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId)));
 
   return getCartForUser(db, userId);
 }

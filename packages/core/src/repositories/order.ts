@@ -1,10 +1,39 @@
 import { and, desc, eq } from "drizzle-orm";
+import {
+  buildOrderTimeline,
+  deriveOrderStatus,
+  isCancellableStatus,
+} from "../commerce/lifecycle.js";
 import type { DbClient } from "../db/client.js";
 import { orderItems, orders, type OrderRow } from "../db/schema.js";
 import { DomainError } from "../errors.js";
 import type { OrderDto } from "../schemas/commerce.js";
 
-async function hydrateOrder(db: DbClient, orderRow: OrderRow): Promise<OrderDto> {
+async function syncOrderRow(db: DbClient, row: OrderRow, now: Date): Promise<OrderRow> {
+  const derived = deriveOrderStatus(
+    row.placedAt,
+    row.simStepSeconds,
+    now,
+    row.status,
+    row.statusUpdatedAt,
+  );
+  if (!derived.changed) {
+    return row;
+  }
+
+  const updated = await db
+    .update(orders)
+    .set({
+      status: derived.status,
+      statusUpdatedAt: derived.statusUpdatedAt,
+    })
+    .where(and(eq(orders.id, row.id), eq(orders.userId, row.userId)))
+    .returning();
+
+  return updated[0] ?? { ...row, status: derived.status, statusUpdatedAt: derived.statusUpdatedAt };
+}
+
+export async function hydrateOrder(db: DbClient, orderRow: OrderRow): Promise<OrderDto> {
   const items = await db
     .select()
     .from(orderItems)
@@ -25,6 +54,13 @@ async function hydrateOrder(db: DbClient, orderRow: OrderRow): Promise<OrderDto>
     status_updated_at: orderRow.statusUpdatedAt.toISOString(),
     cancelled_at: orderRow.cancelledAt ? orderRow.cancelledAt.toISOString() : null,
     cancel_reason: orderRow.cancelReason,
+    can_cancel: isCancellableStatus(orderRow.status),
+    timeline: buildOrderTimeline(
+      orderRow.placedAt,
+      orderRow.simStepSeconds,
+      orderRow.status,
+      orderRow.cancelledAt,
+    ),
     items: items.map((item) => ({
       dish_id: item.dishId,
       dish_name: item.dishNameSnapshot,
@@ -35,20 +71,26 @@ async function hydrateOrder(db: DbClient, orderRow: OrderRow): Promise<OrderDto>
   };
 }
 
-export async function listOrdersForUser(db: DbClient, userId: string): Promise<OrderDto[]> {
+export async function listOrdersForUser(
+  db: DbClient,
+  userId: string,
+  now: Date = new Date(),
+): Promise<OrderDto[]> {
   const rows = await db
     .select()
     .from(orders)
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.placedAt));
 
-  return Promise.all(rows.map((row) => hydrateOrder(db, row)));
+  const synced = await Promise.all(rows.map((row) => syncOrderRow(db, row, now)));
+  return Promise.all(synced.map((row) => hydrateOrder(db, row)));
 }
 
 export async function getOrderForUser(
   db: DbClient,
   userId: string,
   orderId: string,
+  now: Date = new Date(),
 ): Promise<OrderDto> {
   const rows = await db
     .select()
@@ -60,7 +102,8 @@ export async function getOrderForUser(
   if (!row) {
     throw new DomainError("NOT_FOUND", `Order ${orderId} not found`, 404);
   }
-  return hydrateOrder(db, row);
+  const synced = await syncOrderRow(db, row, now);
+  return hydrateOrder(db, synced);
 }
 
 export async function cancelOrderForUser(
@@ -81,11 +124,18 @@ export async function cancelOrderForUser(
     throw new DomainError("NOT_FOUND", `Order ${orderId} not found`, 404);
   }
 
-  if (existing.status !== "PLACED" && existing.status !== "ACCEPTED") {
+  // Always derive latest status from timestamps before checking cancellation eligibility,
+  // so cancellation rules survive restarts even without background timers.
+  const synced = await syncOrderRow(db, existing, now);
+  if (!isCancellableStatus(synced.status)) {
     throw new DomainError(
       "ORDER_NOT_CANCELLABLE",
-      `Order cannot be cancelled while in status ${existing.status}`,
+      `Order ${orderId} cannot be cancelled while in status ${synced.status}. Cancellation is only allowed during PLACED or ACCEPTED.`,
       409,
+      {
+        order_id: orderId,
+        current_status: synced.status,
+      },
     );
   }
 
