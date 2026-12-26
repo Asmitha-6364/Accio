@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local / private inputs (never commit per project rules)
+docs/
+data/
+*.zip
+
+# Vercel
+.vercel/
+
+# Logs & temp
+*.log
+tmp/
+.DS_Store
+Thumbs.db

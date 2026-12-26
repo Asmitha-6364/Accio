@@ -16,7 +16,7 @@ This file defines non-negotiable conventions for every contributor and coding ag
   - `apps/web` — Next.js (App Router) web application for Genie: auth, profile settings, streaming chat with visible tool-call trace, live cart panel, and live order tracking.
   - `evals` — Reproducible end-to-end evaluation harness running intents from `data/1797832421911-twiggy_genie_v1/twiggy_genie_v1/intents.json` against the deployed/local API and MCP server and reporting task success, constraint violations, average tool calls, latency, and token/USD cost.
 - **Database:** PostgreSQL (Neon or Supabase for Vercel deployment) with **Drizzle ORM** and SQL migrations checked into git.
-- **Agent SDK:** **Vercel AI SDK** (`ai`) using provider-agnostic tool calling (e.g., Gemini, Groq, or OpenRouter configured via env vars).
+- **Agent SDK:** **Vercel AI SDK** (`ai`) with **Google Gemini** (`@ai-sdk/google`, model configured via `GEMINI_MODEL`, API key via `GOOGLE_GENERATIVE_AI_API_KEY`). Keep the provider adapter swappable via env config.
 - **Validation:** **Zod** for every external input and output — REST request/response payloads, MCP tool inputSchema/outputSchema, environment variables, dataset seed parsing, LLM structured outputs, and DB-boundary DTOs.
 
 ## 2. Core Architectural Rules
@@ -40,7 +40,7 @@ This file defines non-negotiable conventions for every contributor and coding ag
 5. **No secrets in git.**
    - Never commit `.env`, `.env.local`, API keys, DB connection strings, JWT/HMAC signing secrets, or bearer tokens.
    - Commit `.env.example` files documenting every required variable with placeholder values only.
-   - Verify `.gitignore` covers `.env*`, `!.env.example`, `node_modules`, `.next`, `dist`, and local coverage/temp files.
+   - Verify `.gitignore` covers `.env*`, `!.env.example`, `docs/`, `data/`, `*.zip`, `node_modules`, `.next`, `dist`, and local coverage/temp files.
    - Validate all runtime secrets via Zod on startup and fail fast if missing.
 6. **Security & Isolation.**
    - Every cart, order, confirmation ID, preference memory record, and chat thread belongs to a single `user_id`.
@@ -61,11 +61,11 @@ This file defines non-negotiable conventions for every contributor and coding ag
 
 - Remote repository: `https://github.com/Asmitha-6364/Accio.git`
 - After completing every user prompt that changes code or docs:
-  1. Confirm no secrets or unrequested artifacts are staged (`git status` / `git diff --cached`).
+  1. Confirm no secrets, `docs/`, `data/`, `*.zip`, or unrequested artifacts are staged (`git status` / `git diff --cached`).
   2. Stage and commit the changes with a clear conventional commit message (e.g., `docs: add AGENTS, ARCHITECTURE, and TASKS`, `feat(core): implement allergen and diet guardrails`).
-  3. Push to `origin` when network access and authentication are available; otherwise report the local commit hash so the user can push.
+  3. Push to `origin` after commits when needed (and network/auth are available); otherwise report the local commit hash and error clearly so the user can push.
 - Remember: the brief requires the GitHub repo to be **public**.
-- Never commit `1797832421911-twiggy_genie_v1.zip` unless explicitly requested; seed scripts read the unpacked JSON files under `data/`.
+- Never commit `docs/`, unpacked `data/`, or `1797832421911-twiggy_genie_v1.zip`. Seed scripts read from the local unpacked JSON files under `data/` (path configurable via `SEED_DATA_DIR`).
 
 ## 4. Vercel Deployment Notes
 

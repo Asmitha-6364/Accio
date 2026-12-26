@@ -21,7 +21,7 @@ flowchart LR
 
   Core["packages/core\n(Domain Services, Guardrails,\nConfirmation IDs, ETA, Drizzle Schema)"]
   DB[("PostgreSQL\n(Neon / Supabase)")]
-  LLM["LLM Provider\n(Gemini / Groq / OpenRouter)"]
+  LLM["Google Gemini\n(@ai-sdk/google)"]
 
   Web -->|"Bearer / Cookie Auth"| REST
   Web -->|"Streaming Chat + Tool Trace"| Chat
