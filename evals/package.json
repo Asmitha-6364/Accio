@@ -4,8 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "echo \"evals scaffold pending T13\"",
-    "typecheck": "echo \"evals scaffold pending T13\"",
-    "test": "echo \"evals scaffold pending T13\""
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "eval": "tsx src/run.ts"
+  },
+  "dependencies": {
+    "@twiggy/core": "workspace:*",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.15",
+    "@types/node": "^22.10.2",
+    "drizzle-orm": "^0.38.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
   }
 }

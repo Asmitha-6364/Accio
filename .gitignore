@@ -26,5 +26,6 @@ data/
 # Logs & temp
 *.log
 tmp/
+evals/reports/
 .DS_Store
 Thumbs.db

@@ -112,7 +112,33 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  evals: {}
+  evals:
+    dependencies:
+      '@twiggy/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.2.15
+        version: 0.2.17
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.8
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@electric-sql/pglite@0.2.17)(@types/react@19.0.2)(postgres@3.4.12)(react@19.0.0)
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.16
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
 
   packages/core:
     dependencies:

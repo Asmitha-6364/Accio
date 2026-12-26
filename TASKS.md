@@ -192,7 +192,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Paste honest numbers and at least one real failure + fix into `README.md`.
 - **Acceptance Test:**
   - Running `pnpm eval` executes at least 25 intents cleanly without crashing, produces a reproducible report saved under `evals/reports/`, and checks every assertion programmatically (hard guardrail violations strictly `0`).
-- **Status:** `pending`
+- **Status:** `in_progress` (harness built & unit-tested; live Gemini 40-intent run pending `GOOGLE_GENERATIVE_AI_API_KEY`)
 
 ### T14 — Vercel Deployment, `README.md` & Final Verification
 - **Maps to:** Engineering, Evaluation Checklist, GitHub requirement
