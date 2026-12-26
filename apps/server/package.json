@@ -12,8 +12,11 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/openai": "^4.0.144",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@twiggy/core": "workspace:*",
+    "ai": "^7.1.20",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^4.21.2",

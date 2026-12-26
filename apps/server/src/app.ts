@@ -1,7 +1,8 @@
 import type { DbClient } from "@twiggy/core";
+import type { LanguageModel } from "ai";
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import express, { type Express } from "express";
+import express, { type Express, type Request } from "express";
 import {
   handleStatelessMcpMethodNotAllowed,
   handleStatelessMcpPost,
@@ -10,6 +11,7 @@ import { createRequireAuth, getAuth, type AuthenticatedRequest } from "./middlew
 import { errorHandler } from "./middleware/error.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createCartOrdersRouter } from "./routes/cart-orders.js";
+import { createChatRouter } from "./routes/chat.js";
 import { createEvalRouter } from "./routes/eval.js";
 
 export interface AppConfig {
@@ -23,7 +25,21 @@ export interface AppConfig {
   readonly evalTokenRateLimitWindowMs: number;
   readonly confirmationTtlSeconds?: number | undefined;
   readonly simStepSeconds?: number | undefined;
+  readonly ssePollMs?: number | undefined;
+  readonly sseMaxDurationMs?: number | undefined;
+  readonly resolveModel?: () => {
+    readonly model: LanguageModel;
+    readonly provider: string;
+    readonly modelId: string;
+  };
+  readonly resolveMcpUrl?: (req: Request) => string;
   readonly now?: () => Date;
+}
+
+function defaultResolveMcpUrl(req: Request): string {
+  const proto = req.headers["x-forwarded-proto"] ?? req.protocol ?? "http";
+  const host = req.headers["x-forwarded-host"] ?? req.get("host") ?? "127.0.0.1:4000";
+  return `${String(proto).split(",")[0]?.trim()}://${String(host).split(",")[0]?.trim()}/mcp`;
 }
 
 export function createApp(config: AppConfig): Express {
@@ -74,7 +90,29 @@ export function createApp(config: AppConfig): Express {
     }),
   );
 
-  app.use("/api", createCartOrdersRouter(config.db, now));
+  app.use(
+    "/api",
+    createCartOrdersRouter({
+      db: config.db,
+      confirmationTtlSeconds: config.confirmationTtlSeconds,
+      simStepSeconds: config.simStepSeconds,
+      ssePollMs: config.ssePollMs,
+      sseMaxDurationMs: config.sseMaxDurationMs,
+      now,
+    }),
+  );
+
+  if (config.resolveModel) {
+    app.use(
+      "/api",
+      createChatRouter({
+        db: config.db,
+        resolveModel: config.resolveModel,
+        resolveMcpUrl: config.resolveMcpUrl ?? defaultResolveMcpUrl,
+        now,
+      }),
+    );
+  }
 
   // Remote MCP server over stateless Streamable HTTP (Vercel-compatible).
   const requireMcpAuth = createRequireAuth(config.db, now);

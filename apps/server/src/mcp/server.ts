@@ -16,10 +16,13 @@ import {
   placeOrder,
   PlaceOrderInputSchema,
   previewOrder,
+  removeCartItemForUser,
   RestaurantSearchResultSchema,
   searchRestaurants,
   SearchRestaurantsInputSchema,
   getCartForUser,
+  updateCartItemForUser,
+  UpdateCartItemQuantitySchema,
   wrapUntrustedCatalogData,
   type AuthenticatedContext,
   type DbClient,
@@ -198,6 +201,51 @@ export function createTwiggyMcpServer(options: McpFactoryOptions): McpServer {
     async (args) => {
       try {
         const cart = await addCartItemForUser(db, auth.user.id, args);
+        return okResult(cart);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_cart_item",
+    {
+      title: "Update Cart Item Quantity",
+      description:
+        "Set the exact quantity (1-50) for a dish already in the authenticated user's cart (useful for edits like 'make it two' or 'only one'). Re-enforces open restaurant, diet, and allergen guardrails.",
+      inputSchema: {
+        dish_id: z.string().trim().min(1).max(32).describe("The dish_id currently in the cart."),
+        quantity: UpdateCartItemQuantitySchema.shape.quantity.describe("New exact quantity (1-50)."),
+      },
+      outputSchema: CartDtoSchema.shape,
+    },
+    async (args) => {
+      try {
+        const cart = await updateCartItemForUser(db, auth.user.id, args.dish_id, {
+          quantity: args.quantity,
+        });
+        return okResult(cart);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "remove_from_cart",
+    {
+      title: "Remove Dish from Cart",
+      description:
+        "Remove a dish from the authenticated user's active cart (useful for swaps like 'swap the paneer for something less spicy').",
+      inputSchema: {
+        dish_id: z.string().trim().min(1).max(32).describe("The dish_id to remove from the cart."),
+      },
+      outputSchema: CartDtoSchema.shape,
+    },
+    async (args) => {
+      try {
+        const cart = await removeCartItemForUser(db, auth.user.id, args.dish_id);
         return okResult(cart);
       } catch (err) {
         return errorResult(err);

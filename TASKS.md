@@ -157,7 +157,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
     - Ambiguous intent (`"something nice"`, `"make it two"` with empty cart) → asks 1 clarifying question.
     - Multi-turn swap (`"add paneer"` → `"make it two"` → `"swap for something less spicy"`).
     - Clear order → searches, adds safe item, previews, waits for `"yes"`, places only after confirmation.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T11 — Preference Memory (G2) & Live Order Tracking SSE (G3)
 - **Maps to:** G2, G3
@@ -181,7 +181,7 @@ Every requirement from `docs/BRIEF.md` maps to concrete tasks with an explicit a
   - Responsive, clean, accessible UI built for food-ordering clarity.
 - **Acceptance Test:**
   - `pnpm --filter @twiggy/web build` succeeds with zero TypeScript/lint errors; end-to-end manual walkthrough covers signup → profile allergens → chat order with visible tool trace → live cart update → preview & confirm → live SSE order status stepping in chat.
-- **Status:** `pending`
+- **Status:** `done`
 
 ### T13 — Reproducible Eval Harness (`evals`)
 - **Maps to:** M6

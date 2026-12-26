@@ -5,6 +5,9 @@ const BooleanEnvSchema = z
   .default("true")
   .transform((v) => v === "true");
 
+export const LlmProviderSchema = z.enum(["google", "openai", "groq", "openrouter"]);
+export type LlmProvider = z.infer<typeof LlmProviderSchema>;
+
 export const ServerEnvSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -15,6 +18,18 @@ export const ServerEnvSchema = z.object({
   EVAL_TOKEN_ENABLED: BooleanEnvSchema,
   EVAL_TOKEN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(30),
   EVAL_TOKEN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3_600_000).default(60_000),
+
+  // MCP HTTP endpoint used by the Genie agent (no private shortcuts).
+  MCP_SERVER_URL: z.string().url().optional(),
+
+  // Configurable LLM provider (defaults to Google Gemini).
+  LLM_PROVIDER: LlmProviderSchema.default("google"),
+  LLM_MODEL: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;

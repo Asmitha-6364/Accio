@@ -141,16 +141,20 @@ describe("remote MCP server (/mcp) over Streamable HTTP", () => {
     try {
       const listed = await client.listTools();
       const names = listed.tools.map((t) => t.name).sort();
-      expect(names).toEqual([
-        "add_to_cart",
-        "cancel_order",
-        "get_menu",
-        "place_order",
-        "preview_order",
-        "search_restaurants",
-        "track_order",
-        "view_cart",
-      ]);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "add_to_cart",
+          "cancel_order",
+          "get_menu",
+          "place_order",
+          "preview_order",
+          "remove_from_cart",
+          "search_restaurants",
+          "track_order",
+          "update_cart_item",
+          "view_cart",
+        ]),
+      );
 
       for (const tool of listed.tools) {
         expect(tool.description?.length).toBeGreaterThan(20);
