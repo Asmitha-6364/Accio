@@ -1,7 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPostgresDb } from "./client.js";
+import { loadRootEnv } from "./load-env.js";
 import { seedCatalog } from "./seed.js";
+
+loadRootEnv();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const databaseUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
