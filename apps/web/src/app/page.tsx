@@ -15,7 +15,14 @@ import {
 import { CartPanel } from "@/components/CartPanel";
 import { OrderTrackerCard } from "@/components/OrderTrackerCard";
 import { ToolTracePanel } from "@/components/ToolTracePanel";
-import { apiFetch, ApiError, clearStoredToken, streamSse } from "@/lib/api";
+import {
+  apiFetch,
+  ApiError,
+  clearStoredToken,
+  getStoredToken,
+  SERVER_URL,
+  streamSse,
+} from "@/lib/api";
 import type {
   CartDto,
   ChatMessageItem,
@@ -45,6 +52,10 @@ export default function GenieChatPage() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const loadWorkspace = useCallback(async () => {
+    if (!getStoredToken()) {
+      router.replace("/login");
+      return;
+    }
     try {
       const [me, cartRes, threadsRes] = await Promise.all([
         apiFetch<{ user: UserProfile }>("/api/auth/me"),
@@ -57,10 +68,12 @@ export default function GenieChatPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearStoredToken();
-        router.push("/login");
+        router.replace("/login");
         return;
       }
-      setBannerError("Could not connect to server. Is apps/server running?");
+      setBannerError(
+        `Could not connect to backend server at ${SERVER_URL}. Make sure apps/server is deployed and NEXT_PUBLIC_SERVER_URL is set.`,
+      );
     }
   }, [router]);
 
@@ -267,6 +280,35 @@ export default function GenieChatPage() {
   }
 
   if (!user) {
+    if (bannerError) {
+      return (
+        <main className="flex min-h-screen items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm space-y-4">
+            <UtensilsCrossed className="mx-auto h-7 w-7 text-orange-600" />
+            <h1 className="text-base font-semibold text-stone-900">Backend Unreachable</h1>
+            <p className="text-xs text-stone-600">{bannerError}</p>
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerError(null);
+                  void loadWorkspace();
+                }}
+                className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700"
+              >
+                Retry
+              </button>
+              <Link
+                href="/login"
+                className="rounded-lg border border-stone-200 px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Go to Login
+              </Link>
+            </div>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="flex min-h-screen items-center justify-center p-6 text-sm text-stone-500">
         Loading Twiggy Genie...
