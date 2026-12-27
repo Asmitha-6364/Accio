@@ -64,6 +64,15 @@ export function createApp(config: AppConfig): Express {
   app.use(express.json({ limit: "256kb" }));
   app.use(cookieParser());
 
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      service: "twiggy-genie-server",
+      status: "ok",
+      health: "/api/health",
+      mcp: "/mcp",
+    });
+  });
+
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
