@@ -1,6 +1,16 @@
-import { chatMessages, chatThreads, DomainError, type DbClient } from "@twiggy/core";
+import {
+  appendChatMessage,
+  createChatThreadForUser,
+  DomainError,
+  getChatThreadForUser,
+  listChatMessagesForThread,
+  listChatThreadsForUser,
+  touchChatThread,
+  type ChatMessageRow,
+  type ChatThreadRow,
+  type DbClient,
+} from "@twiggy/core";
 import { stepCountIs, streamText, type LanguageModel, type ModelMessage } from "ai";
-import { and, asc, desc, eq } from "drizzle-orm";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { type StoredToolCallTrace, type ThreadMessageForGate } from "../agent/confirmation-gate.js";
@@ -23,7 +33,11 @@ const ChatRequestSchema = z
 
 export interface ChatRouterOptions {
   readonly db: DbClient;
-  readonly resolveModel: () => { readonly model: LanguageModel; readonly provider: string; readonly modelId: string };
+  readonly resolveModel: () => {
+    readonly model: LanguageModel;
+    readonly provider: string;
+    readonly modelId: string;
+  };
   readonly resolveMcpUrl: (req: Request) => string;
   readonly now?: () => Date;
 }
@@ -34,7 +48,7 @@ function writeSseEvent(res: Response, event: string, data: unknown): void {
 }
 
 function toModelMessages(
-  rows: readonly (typeof chatMessages.$inferSelect)[],
+  rows: readonly ChatMessageRow[],
   latestUserMessage: string,
 ): ModelMessage[] {
   const recent = rows.slice(-20);
@@ -69,11 +83,7 @@ export function createChatRouter(options: ChatRouterOptions): Router {
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const auth = getAuth(req);
-        const threads = await options.db
-          .select()
-          .from(chatThreads)
-          .where(eq(chatThreads.userId, auth.user.id))
-          .orderBy(desc(chatThreads.updatedAt));
+        const threads = await listChatThreadsForUser(options.db, auth.user.id);
         res.status(200).json({ threads });
       } catch (err) {
         next(err);
@@ -87,16 +97,13 @@ export function createChatRouter(options: ChatRouterOptions): Router {
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const auth = getAuth(req);
-        const inserted = await options.db
-          .insert(chatThreads)
-          .values({
-            userId: auth.user.id,
-            title: "New order chat",
-            createdAt: now(),
-            updatedAt: now(),
-          })
-          .returning();
-        res.status(201).json({ thread: inserted[0] });
+        const thread = await createChatThreadForUser(
+          options.db,
+          auth.user.id,
+          "New order chat",
+          now(),
+        );
+        res.status(201).json({ thread });
       } catch (err) {
         next(err);
       }
@@ -113,21 +120,8 @@ export function createChatRouter(options: ChatRouterOptions): Router {
         if (!threadId) {
           throw new DomainError("VALIDATION_ERROR", "Missing thread id", 400);
         }
-        const threadRows = await options.db
-          .select()
-          .from(chatThreads)
-          .where(and(eq(chatThreads.id, threadId), eq(chatThreads.userId, auth.user.id)))
-          .limit(1);
-        const thread = threadRows[0];
-        if (!thread) {
-          throw new DomainError("NOT_FOUND", "Chat thread not found", 404);
-        }
-        const messages = await options.db
-          .select()
-          .from(chatMessages)
-          .where(eq(chatMessages.threadId, thread.id))
-          .orderBy(asc(chatMessages.createdAt));
-
+        const thread = await getChatThreadForUser(options.db, auth.user.id, threadId);
+        const messages = await listChatMessagesForThread(options.db, thread.id);
         res.status(200).json({ thread, messages });
       } catch (err) {
         next(err);
@@ -154,33 +148,17 @@ export function createChatRouter(options: ChatRouterOptions): Router {
         return;
       }
 
-      let thread: typeof chatThreads.$inferSelect;
+      let thread: ChatThreadRow;
       try {
         if (input.thread_id) {
-          const rows = await options.db
-            .select()
-            .from(chatThreads)
-            .where(and(eq(chatThreads.id, input.thread_id), eq(chatThreads.userId, auth.user.id)))
-            .limit(1);
-          if (!rows[0]) {
-            throw new DomainError("NOT_FOUND", "Chat thread not found", 404);
-          }
-          thread = rows[0];
+          thread = await getChatThreadForUser(options.db, auth.user.id, input.thread_id);
         } else {
-          const title = input.message.slice(0, 56);
-          const inserted = await options.db
-            .insert(chatThreads)
-            .values({
-              userId: auth.user.id,
-              title,
-              createdAt: now(),
-              updatedAt: now(),
-            })
-            .returning();
-          if (!inserted[0]) {
-            throw new Error("Failed to create chat thread");
-          }
-          thread = inserted[0];
+          thread = await createChatThreadForUser(
+            options.db,
+            auth.user.id,
+            input.message.slice(0, 56),
+            now(),
+          );
         }
       } catch (err) {
         next(err);
@@ -188,11 +166,7 @@ export function createChatRouter(options: ChatRouterOptions): Router {
       }
 
       // Load history BEFORE persisting the new user message so the gate counts cleanly.
-      const existingRows = await options.db
-        .select()
-        .from(chatMessages)
-        .where(eq(chatMessages.threadId, thread.id))
-        .orderBy(asc(chatMessages.createdAt));
+      const existingRows = await listChatMessagesForThread(options.db, thread.id);
 
       const historyForGate: ThreadMessageForGate[] = existingRows.map((row) => ({
         role: row.role,
@@ -212,7 +186,7 @@ export function createChatRouter(options: ChatRouterOptions): Router {
       writeSseEvent(res, "thread", { thread_id: thread.id, title: thread.title });
 
       // Persist incoming user message.
-      await options.db.insert(chatMessages).values({
+      await appendChatMessage(options.db, {
         threadId: thread.id,
         role: "user",
         content: input.message,
@@ -272,24 +246,18 @@ export function createChatRouter(options: ChatRouterOptions): Router {
         }
 
         const usage = await Promise.resolve(result.usage).catch(() => null);
-        const insertedAssistant = await options.db
-          .insert(chatMessages)
-          .values({
-            threadId: thread.id,
-            role: "assistant",
-            content: assistantText,
-            toolCalls: bridge.toolCallsTrace,
-            createdAt: now(),
-          })
-          .returning();
+        const savedAssistant = await appendChatMessage(options.db, {
+          threadId: thread.id,
+          role: "assistant",
+          content: assistantText,
+          toolCalls: bridge.toolCallsTrace,
+          createdAt: now(),
+        });
 
-        await options.db
-          .update(chatThreads)
-          .set({ updatedAt: now() })
-          .where(eq(chatThreads.id, thread.id));
+        await touchChatThread(options.db, auth.user.id, thread.id, now());
 
         writeSseEvent(res, "done", {
-          message_id: insertedAssistant[0]?.id ?? null,
+          message_id: savedAssistant.id,
           provider: llm.provider,
           model: llm.modelId,
           usage,
@@ -299,7 +267,7 @@ export function createChatRouter(options: ChatRouterOptions): Router {
         if (assistantText.length === 0) {
           assistantText = classified.message;
         }
-        await options.db.insert(chatMessages).values({
+        await appendChatMessage(options.db, {
           threadId: thread.id,
           role: "assistant",
           content: assistantText,

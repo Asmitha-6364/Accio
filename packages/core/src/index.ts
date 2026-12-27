@@ -18,5 +18,6 @@ export * from "./auth/password.js";
 export * from "./auth/tokens.js";
 export * from "./auth/service.js";
 export * from "./repositories/cart.js";
+export * from "./repositories/chat.js";
 export * from "./repositories/order.js";
 export * from "./repositories/rate-limit.js";
