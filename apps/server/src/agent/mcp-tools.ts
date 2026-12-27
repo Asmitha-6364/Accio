@@ -119,11 +119,12 @@ export async function createMcpHttpToolBridge(
             currentTurnHasPreviewOrCartMutation,
           );
 
-          if (!decision.allowed) {
+          if (decision.allowed === false) {
+            const blocked = decision as Extract<typeof decision, { readonly allowed: false }>;
             const blockedPayload = {
               error: {
-                code: decision.code,
-                message: decision.message,
+                code: blocked.code,
+                message: blocked.message,
               },
             };
             const trace: StoredToolCallTrace = {
@@ -138,9 +139,10 @@ export async function createMcpHttpToolBridge(
             return blockedPayload;
           }
 
+          const approved = decision as Extract<typeof decision, { readonly allowed: true }>;
           finalArgs = {
-            confirmation_id: decision.preview.confirmationId,
-            ...(decision.confirmedHighValue ? { confirm_high_value: true } : {}),
+            confirmation_id: approved.preview.confirmationId,
+            ...(approved.confirmedHighValue ? { confirm_high_value: true } : {}),
           };
         }
 
