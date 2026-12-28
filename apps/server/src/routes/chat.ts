@@ -241,6 +241,12 @@ export function createChatRouter(options: ChatRouterOptions): Router {
             }
           } else if (part.type === "error") {
             const classified = classifyLlmError(part.error);
+            console.error("[chat] stream error part:", {
+              code: classified.code,
+              provider: llm.provider,
+              model: llm.modelId,
+              detail: part.error instanceof Error ? part.error.message.slice(0, 300) : String(part.error).slice(0, 300),
+            });
             writeSseEvent(res, "error", classified);
           }
         }
@@ -264,6 +270,10 @@ export function createChatRouter(options: ChatRouterOptions): Router {
         });
       } catch (err) {
         const classified = classifyLlmError(err);
+        console.error("[chat] request failed:", {
+          code: classified.code,
+          detail: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300),
+        });
         if (assistantText.length === 0) {
           assistantText = classified.message;
         }

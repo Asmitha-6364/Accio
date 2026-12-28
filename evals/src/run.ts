@@ -247,7 +247,7 @@ async function main(): Promise<void> {
 
   const results: EvalIntentResult[] = [];
   let detectedProvider = process.env.LLM_PROVIDER ?? "google";
-  let detectedModel = process.env.LLM_MODEL ?? process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+  let detectedModel = process.env.LLM_MODEL ?? process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 
   console.log(`Running ${intents.length} intents against ${opts.baseUrl}...`);
 

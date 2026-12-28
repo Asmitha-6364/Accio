@@ -13,7 +13,7 @@ export interface LlmConfig {
 }
 
 const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  google: "gemini-2.5-flash",
+  google: "gemini-3.5-flash-lite",
   openai: "gpt-4o-mini",
   groq: "llama-3.3-70b-versatile",
   openrouter: "google/gemini-2.5-flash",
@@ -91,6 +91,13 @@ export function classifyLlmError(err: unknown): {
       code: "LLM_AUTH_ERROR",
       message:
         "The configured LLM provider API key is missing or invalid. Please check server configuration.",
+    };
+  }
+  if (status === 404 || /model.*(not\s*found|no longer available)/i.test(rawMessage)) {
+    return {
+      code: "LLM_MODEL_NOT_FOUND",
+      message:
+        "The configured LLM model is unavailable for this API key. Please update GEMINI_MODEL or LLM_MODEL.",
     };
   }
   if (/timeout|timed out|abort|ECONNRESET|ENOTFOUND|fetch failed/i.test(rawMessage)) {

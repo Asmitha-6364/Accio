@@ -181,6 +181,12 @@ describe("configurable LLM provider and error classification", () => {
     expect(classifyLlmError({ statusCode: 401, message: "Invalid API key" }).code).toBe(
       "LLM_AUTH_ERROR",
     );
+    expect(
+      classifyLlmError({
+        statusCode: 404,
+        message: "This model models/gemini-2.5-flash is no longer available to new users.",
+      }).code,
+    ).toBe("LLM_MODEL_NOT_FOUND");
     expect(classifyLlmError(new Error("Request timed out")).code).toBe("LLM_TIMEOUT");
   });
 });

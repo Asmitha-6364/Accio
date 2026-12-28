@@ -25,7 +25,7 @@ export const ServerEnvSchema = z.object({
   // Configurable LLM provider (defaults to Google Gemini).
   LLM_PROVIDER: LlmProviderSchema.default("google"),
   LLM_MODEL: z.string().min(1).optional(),
-  GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
