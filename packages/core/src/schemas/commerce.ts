@@ -14,7 +14,7 @@ export const SearchRestaurantsInputSchema = z
     max_spice: z.number().int().min(0).max(5).optional(),
     safe_for_user: z.boolean().default(true),
     include_closed: z.boolean().default(false),
-    limit: z.number().int().min(1).max(50).default(20),
+    limit: z.number().int().min(1).max(50).default(6),
   })
   .strict();
 export type SearchRestaurantsInput = z.input<typeof SearchRestaurantsInputSchema>;

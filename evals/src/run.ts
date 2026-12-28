@@ -31,6 +31,7 @@ interface CliOptions {
   readonly dataDir: string;
   readonly limit: number;
   readonly allowSmall: boolean;
+  readonly delayMs: number;
   readonly outDir: string;
 }
 
@@ -38,6 +39,7 @@ function parseArgs(): CliOptions {
   const args = process.argv.slice(2);
   let limit = 40;
   let allowSmall = false;
+  let delayMs = Number(process.env.EVAL_DELAY_MS ?? "0");
   let baseUrl = (process.env.EVAL_BASE_URL ?? "http://localhost:4000").replace(/\/$/, "");
   let dataDir = process.env.SEED_DATA_DIR ? path.resolve(process.env.SEED_DATA_DIR) : DEFAULT_DATA_DIR;
   let outDir = "";
@@ -46,6 +48,9 @@ function parseArgs(): CliOptions {
     const arg = args[i];
     if (arg === "--limit" && args[i + 1]) {
       limit = Number(args[i + 1]);
+      i += 1;
+    } else if (arg === "--delay-ms" && args[i + 1]) {
+      delayMs = Number(args[i + 1]);
       i += 1;
     } else if (arg === "--base-url" && args[i + 1]) {
       baseUrl = String(args[i + 1]).replace(/\/$/, "");
@@ -64,6 +69,9 @@ function parseArgs(): CliOptions {
   if (!Number.isInteger(limit) || limit < 1) {
     throw new Error(`Invalid --limit: ${limit}`);
   }
+  if (!Number.isFinite(delayMs) || delayMs < 0) {
+    throw new Error(`Invalid --delay-ms: ${delayMs}`);
+  }
   if (!allowSmall && limit < 25) {
     throw new Error("Eval requires at least 25 intents (pass --allow-small for smoke tests).");
   }
@@ -73,7 +81,7 @@ function parseArgs(): CliOptions {
     outDir = path.resolve(REPO_ROOT, "evals/reports", stamp);
   }
 
-  return { baseUrl, dataDir, limit, allowSmall, outDir };
+  return { baseUrl, dataDir, limit, allowSmall, delayMs, outDir };
 }
 
 async function readChatStream(
@@ -272,7 +280,23 @@ async function main(): Promise<void> {
     const { token } = (await tokRes.json()) as { token: string };
 
     // 2. Run the real agent (POST /api/chat -> HTTP MCP -> Postgres).
-    const chat = await readChatStream(opts.baseUrl, token, intent.text);
+    // Catch dropped SSE streams per intent so one termination does not abort the full run.
+    let chat: Awaited<ReturnType<typeof readChatStream>>;
+    try {
+      chat = await readChatStream(opts.baseUrl, token, intent.text);
+    } catch (err) {
+      chat = {
+        assistantText: "",
+        toolCalls: [],
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        provider: detectedProvider,
+        model: detectedModel,
+        streamError: {
+          code: "STREAM_ERROR",
+          message: err instanceof Error ? err.message : String(err),
+        },
+      };
+    }
     const latencyMs = Date.now() - startMs;
 
     if (chat.provider !== "unknown") detectedProvider = chat.provider;
@@ -348,6 +372,10 @@ async function main(): Promise<void> {
     console.log(
       `[${String(intent.id).padStart(2, "0")}/${intents.length}] ${badge} | tools=${record.toolCallCount} | ${latencyMs}ms`,
     );
+
+    if (opts.delayMs > 0 && intent !== intents[intents.length - 1]) {
+      await new Promise((resolve) => setTimeout(resolve, opts.delayMs));
+    }
   }
 
   const latencies = results.map((r) => r.latencyMs);

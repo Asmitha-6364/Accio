@@ -230,7 +230,7 @@ export async function searchRestaurants(
       travel_minutes: travel.travelMinutes,
       eta_minutes: minEta,
       matching_dish_count: summaries.length,
-      sample_dishes: summaries.slice(0, 5),
+      sample_dishes: summaries.slice(0, 2),
     });
   }
 
