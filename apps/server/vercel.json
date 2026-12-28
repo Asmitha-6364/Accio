@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "installCommand": "pnpm install --frozen-lockfile",
+  "installCommand": "pnpm install --frozen-lockfile --prod=false",
   "buildCommand": "pnpm --filter @twiggy/core build && pnpm --filter @twiggy/server build",
   "functions": {
     "api/index.ts": {
